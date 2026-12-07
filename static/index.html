@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLIPZ AI — Video Clipper</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090b12;color:#f5f6fb;font:15px Inter,system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:900;letter-spacing:2px;font-size:22px}.pill{color:#8df0bb;border:1px solid #285c45;padding:6px 10px;border-radius:30px;font-size:12px}
+.hero{padding:48px 0 28px}.hero h1{font-size:clamp(36px,7vw,62px);line-height:1.02;margin:12px 0}.grad{background:linear-gradient(90deg,#a78bfa,#f0abfc);color:transparent;background-clip:text}
+.muted{color:#9ba1b4;line-height:1.6}.panel{background:#141824;border:1px solid #252c3d;border-radius:18px;padding:22px;margin:18px 0}
+label{display:block;font-weight:650;margin:16px 0 8px}input,select{width:100%;padding:13px;border-radius:10px;border:1px solid #343c50;background:#0d111b;color:#fff}
+input[type=file]{padding:12px}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tabs{display:flex;gap:8px}.tab{flex:1;background:#202638;color:#c9cde0;border:1px solid #343c50;padding:12px;border-radius:10px;cursor:pointer}.tab.active{background:#5940a5;border-color:#a78bfa;color:white}
+button{border:0;border-radius:12px;padding:15px 18px;background:linear-gradient(90deg,#8b5cf6,#d946ef);color:white;font-weight:800;cursor:pointer;width:100%;margin-top:20px;font-size:15px}
+button:disabled{opacity:.5;cursor:wait}.hint{font-size:12px;color:#8991a7;margin-top:7px}.result{padding:14px;background:#0d111b;border-radius:12px;margin-top:12px}.result a{color:#d8b4fe}.result video{width:150px;max-height:270px;display:block;margin-bottom:8px}
+#status{margin-top:14px;color:#c4b5fd;white-space:pre-wrap}.hide{display:none}
+@media(max-width:600px){.row{grid-template-columns:1fr}.hero{padding-top:35px}.panel{padding:16px}}
+</style></head><body><main>
+<div class="top"><div class="logo">✂ CLIPZ<span class="grad"> AI</span></div><div class="pill">VIDEO STUDIO</div></div>
+<section class="hero"><div class="pill">CREATE SHORT-FORM CONTENT</div><h1>Long video.<br><span class="grad">Short & powerful.</span></h1><p class="muted">Ubah video panjang menjadi format vertikal untuk TikTok, Reels, dan YouTube Shorts.</p></section>
+<section class="panel">
+<h2>Mulai clipping</h2><p class="muted">Gunakan video milikmu atau video yang kamu punya izin untuk olah.</p>
+<label>Upload video</label><input id="video" type="file" accept="video/*">
+<label>Atau URL video langsung</label><input id="url" type="url" placeholder="https://contoh.com/video.mp4">
+<div class="hint">URL harus mengarah ke file video yang bisa diunduh. Link platform yang membatasi unduhan mungkin tidak didukung.</div>
+<label>Mode clipping</label><div class="tabs"><button class="tab active" id="autoTab" type="button">AI / Otomatis</button><button class="tab" id="manualTab" type="button">Manual</button></div>
+<input type="hidden" id="mode" value="auto">
+<div class="row"><div><label>Durasi target</label><select id="seconds"><option value="30">30 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option></select></div><div><label>Format output</label><input value="Vertikal 9:16 — 1080 × 1920" disabled></div></div>
+<div id="manual" class="row hide"><div><label>Mulai (detik)</label><input id="start" type="number" min="0" value="0"></div><div><label>Akhir (detik)</label><input id="end" type="number" min="1" value="60"></div></div>
+<label class="check"><input id="subtitles" type="checkbox" checked style="width:auto;margin-right:8px"> Subtitle otomatis (dibakar ke video + file SRT)</label>
+<button id="go">GENERATE CLIPS ↗</button><div id="status"></div><div id="results"></div>
+</section>
+<p class="muted hint">Catatan: mode otomatis versi awal membagi video menjadi beberapa segmen. Pemilihan momen viral berbasis AI dan subtitle otomatis memerlukan integrasi model AI/transkripsi tambahan.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function setMode(mode){$("mode").value=mode;$("autoTab").classList.toggle("active",mode==="auto");$("manualTab").classList.toggle("active",mode==="manual");$("manual").classList.toggle("hide",mode!=="manual")}
+$("autoTab").onclick=()=>setMode("auto");$("manualTab").onclick=()=>setMode("manual");
+$("go").onclick=async()=>{
+ const f=$("video").files[0],url=$("url").value.trim();
+ if(!f&&!url){$("status").textContent="Pilih file video atau masukkan URL terlebih dahulu.";return}
+ const data=new FormData();if(f)data.append("video",f);data.append("url",url);data.append("mode",$("mode").value);data.append("seconds",$("seconds").value);data.append("start",$("start").value);data.append("end",$("end").value);data.append("subtitles",$("subtitles").checked);
+ $("go").disabled=true;$("status").textContent="Sedang memproses video…";$("results").innerHTML="";
+ try{const r=await fetch("/api/clip",{method:"POST",body:data});const j=await r.json();if(!r.ok)throw Error(j.error||"Terjadi kesalahan");
+ $("status").textContent=j.message;
+ j.clips.forEach((c,i)=>{const d=document.createElement("div");d.className="result";d.innerHTML=`<b>Clip ${i+1}</b><div class="hint">${c.start}s – ${c.end}s · skor momen ${c.score}</div><video controls src="${c.url}"></video><a href="${c.url}">Download video ↓</a>${c.subtitle_url?` · <a href="${c.subtitle_url}">Download subtitle SRT</a>`:""}`;$("results").appendChild(d)})
+ }catch(e){$("status").textContent=e.message}finally{$("go").disabled=false}
+};
+</script></body></html>
